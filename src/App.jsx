@@ -368,7 +368,7 @@ const App = () => {
           <div className="p-2 bg-blue-600 rounded-lg">
             <Rotate3D className="w-5 h-5 text-white" />
           </div>
-          <h1 className="text-xl font-bold tracking-tight">S2 Geometry Visualizer</h1>
+          <h1 className="text-xl font-bold tracking-tight">Google S2 Geometry Viz</h1>
         </div>
         <div className="flex gap-2">
           {tabs.map(tab => (
