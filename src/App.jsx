@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Layers, Box, Hash, ZoomIn, Info, Globe, Grid as GridIcon, MousePointer2, Rotate3D, Plus, Minus, Cuboid } from 'lucide-react';
-import './App.css';
 
 /**
  * HILBERT CURVE LOGIC (2D)
@@ -413,7 +412,7 @@ const App = () => {
                   className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors border border-slate-700"
                   aria-label="Decrease Level"
                 >
-                  <Minus className="w-4 h-4" />
+                  <Minus size={20} className="text-slate-300" />
                 </button>
                 
                 <input
@@ -431,7 +430,7 @@ const App = () => {
                   className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors border border-slate-700"
                   aria-label="Increase Level"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus size={20} className="text-slate-300" />
                 </button>
               </div>
 
