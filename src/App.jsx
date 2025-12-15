@@ -112,7 +112,7 @@ const ThreeView = ({ level, mode }) => {
 
     // Scene
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0f172a'); // slate-900
+    // scene.background = new THREE.Color('#0f172a'); // Removed to allow transparency
     sceneRef.current = scene;
 
     // Camera
@@ -124,6 +124,7 @@ const ThreeView = ({ level, mode }) => {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.domElement.style.display = 'block';
     containerRef.current.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
@@ -140,16 +141,26 @@ const ThreeView = ({ level, mode }) => {
     rootGroupRef.current = rootGroup;
 
     // Base Sphere (The "Earth")
-    // For 'cube' mode, we make it slightly smaller and transparent/wireframe to show it's inside
-    const geometry = new THREE.SphereGeometry(0.95, 32, 32);
+    const geometry = new THREE.SphereGeometry(0.95, 64, 64);
+    
+    const textureLoader = new THREE.TextureLoader();
+    const earthTexture = textureLoader.load('/earth_texture.jpg');
+    earthTexture.colorSpace = THREE.SRGBColorSpace;
+
     const material = new THREE.MeshPhongMaterial({ 
-      color: 0x1e293b, 
-      emissive: 0x0f172a,
-      shininess: 10,
+      map: earthTexture,
+      color: 0xffffff,
+      emissive: 0x111111,
+      shininess: 25,
       flatShading: false,
-      transparent: true,
-      opacity: 0.9
     });
+
+    // Make slightly transparent in cube mode to see the relationship better
+    if (mode === 'cube') {
+      material.transparent = true;
+      material.opacity = 0.9;
+    }
+
     const globe = new THREE.Mesh(geometry, material);
     rootGroup.add(globe);
 
@@ -171,22 +182,31 @@ const ThreeView = ({ level, mode }) => {
     };
     animate();
 
-    // Handle Resize
+    // Handle Resize with ResizeObserver
     const handleResize = () => {
       if (!containerRef.current) return;
       const w = containerRef.current.clientWidth;
       const h = containerRef.current.clientHeight;
+      
+      if (w === 0 || h === 0) return;
+
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-    window.addEventListener('resize', handleResize);
+
+    // Use ResizeObserver to detect container size changes
+    const resizeObserver = new ResizeObserver(() => {
+      handleResize();
+    });
+    resizeObserver.observe(containerRef.current);
 
     return () => {
-      window.removeEventListener('resize', handleResize);
+      resizeObserver.disconnect();
       if (containerRef.current && renderer.domElement) {
         containerRef.current.removeChild(renderer.domElement);
       }
+      renderer.dispose();
     };
   }, [isThreeLoaded]);
 
@@ -287,17 +307,19 @@ const ThreeView = ({ level, mode }) => {
   return (
     <div 
       ref={containerRef} 
-      className="w-full h-full cursor-move relative"
+      className="absolute inset-0 w-full h-full cursor-move"
       onMouseDown={onMouseDown}
       onMouseMove={onMouseMove}
       onMouseUp={onMouseUp}
       onMouseLeave={onMouseUp}
     >
-       <div className="absolute top-4 right-4 bg-slate-900/80 backdrop-blur border border-slate-700 px-3 py-2 rounded text-xs text-slate-300 pointer-events-none select-none z-10 text-right">
-          <div className="font-bold mb-1">
+       <div className="absolute top-4 right-4 bg-slate-900/80 backdrop-blur-md border border-slate-700/50 px-4 py-2.5 rounded-xl text-xs text-slate-300 pointer-events-none select-none z-10 text-right shadow-lg">
+          <div className="font-bold mb-1 text-white text-sm">
             {mode === 'globe' ? 'Spherical Projection' : 'Cube Projection'}
           </div>
-          {mode === 'globe' ? 'Curves projected onto Sphere' : 'Curves on Cube Faces'}
+          <div className="text-slate-400">
+            {mode === 'globe' ? 'Curves projected onto Sphere' : 'Curves on Cube Faces'}
+          </div>
        </div>
     </div>
   );
@@ -361,24 +383,26 @@ const App = () => {
   ];
 
   return (
-    <div className="flex flex-col h-screen bg-slate-900 text-slate-100 font-sans overflow-hidden">
+    <div className="flex flex-col h-screen text-slate-100 font-sans overflow-hidden bg-transparent">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 bg-slate-800 border-b border-slate-700 shadow-sm z-10 shrink-0">
+      <header className="flex items-center justify-between px-6 py-4 bg-slate-900/50 backdrop-blur-md border-b border-slate-700/50 shadow-sm z-20 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-blue-600 rounded-lg">
+          <div className="p-2 bg-gradient-to-br from-blue-600 to-violet-600 rounded-lg shadow-lg shadow-blue-900/20">
             <Rotate3D className="w-5 h-5 text-white" />
           </div>
-          <h1 className="text-xl font-bold tracking-tight">Google S2 Geometry Viz</h1>
+          <h1 className="text-xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-slate-400">
+            Google S2 Geometry Viz
+          </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-1 bg-slate-800/50 p-1 rounded-lg border border-slate-700/50">
           {tabs.map(tab => (
             <button 
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+              className={`flex items-center gap-2 px-3 py-1.5 text-sm font-medium rounded-md transition-all duration-200 ${
                 activeTab === tab.id 
-                  ? 'bg-blue-600 text-white' 
-                  : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                  ? 'bg-slate-700 text-white shadow-sm' 
+                  : 'text-slate-400 hover:text-white hover:bg-slate-700/50'
               }`}
             >
               <tab.icon className="w-4 h-4" />
@@ -389,52 +413,48 @@ const App = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex overflow-hidden">
+      <main className="flex-1 flex overflow-hidden relative min-h-0">
         
         {/* Left Sidebar (Shared controls for visualizers) */}
         {activeTab !== 'concepts' && (
-          <div className="w-80 md:w-96 flex flex-col bg-slate-900 border-r border-slate-800 p-6 overflow-y-auto z-10 shadow-xl shrink-0">
+          <div className="w-80 md:w-96 flex flex-col bg-slate-900/80 backdrop-blur-md border-r border-slate-700/50 p-6 overflow-y-auto z-10 shadow-xl shrink-0">
             <div className="mb-8">
               <div className="flex justify-between items-center mb-4">
-                <label className="text-sm font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                  <Layers className="w-4 h-4" />
-                  S2 Level: <span className="text-blue-400 text-lg">{level}</span>
+                <label className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-blue-400" />
+                  S2 Level
                 </label>
-                <span className="text-xs text-slate-500">
+                <span className="px-2 py-1 rounded bg-blue-500/10 text-blue-400 text-xs font-mono border border-blue-500/20">
                   {Math.pow(4, level) * (activeTab === 'visualizer' ? 1 : 6)} Cells
                 </span>
               </div>
               
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-4 bg-slate-800/50 p-2 rounded-xl border border-slate-700/50">
                 <button
                   onClick={() => setLevel(Math.max(MIN_LEVEL, level - 1))}
                   disabled={level === MIN_LEVEL}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors border border-slate-700"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
                   aria-label="Decrease Level"
                 >
-                  <Minus size={20} className="text-slate-300" />
+                  <Minus size={16} />
                 </button>
                 
-                <input
-                  type="range"
-                  min={MIN_LEVEL}
-                  max={MAX_LEVEL}
-                  value={level}
-                  onChange={(e) => setLevel(parseInt(e.target.value))}
-                  className="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-blue-500"
-                />
+                <div className="flex-1 flex flex-col items-center gap-1">
+                  <span className="text-2xl font-bold text-white">{level}</span>
+                </div>
 
                 <button
                   onClick={() => setLevel(Math.min(MAX_LEVEL, level + 1))}
                   disabled={level === MAX_LEVEL}
-                  className="w-8 h-8 flex items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-colors border border-slate-700"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-700 text-slate-300 hover:bg-slate-600 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm"
                   aria-label="Increase Level"
                 >
-                  <Plus size={20} className="text-slate-300" />
+                  <Plus size={16} />
                 </button>
               </div>
 
-              <p className="text-xs text-slate-400 mt-3 leading-relaxed">
+              <p className="text-xs text-slate-400 mt-4 leading-relaxed bg-blue-500/5 p-3 rounded-lg border border-blue-500/10">
+                <Info className="w-3 h-3 inline mr-1.5 -mt-0.5 text-blue-400" />
                 {activeTab === 'visualizer' && "Higher levels subdivide the 2D quadtree grid."}
                 {activeTab === 'globe' && "Curves are projected onto the spherical surface."}
                 {activeTab === 'cube' && "Curves are drawn on the flat cube faces surrounding the sphere."}
@@ -444,38 +464,44 @@ const App = () => {
             {activeTab === 'visualizer' && (
               <>
                 <div className="mb-8 space-y-3">
-                  <label className="flex items-center gap-3 p-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 cursor-pointer transition-colors border border-slate-700/50">
-                    <input type="checkbox" checked={showCurve} onChange={(e) => setShowCurve(e.target.checked)} className="w-4 h-4 rounded border-slate-600 text-blue-600 bg-slate-700" />
-                    <span className="text-sm font-medium">Show Hilbert Curve</span>
+                  <label className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/40 hover:bg-slate-800/60 cursor-pointer transition-all border border-slate-700/50 group">
+                    <div className="relative flex items-center">
+                      <input type="checkbox" checked={showCurve} onChange={(e) => setShowCurve(e.target.checked)} className="peer sr-only" />
+                      <div className="w-9 h-5 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                    </div>
+                    <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors">Show Hilbert Curve</span>
                   </label>
-                  <label className="flex items-center gap-3 p-3 rounded-lg bg-slate-800/50 hover:bg-slate-800 cursor-pointer transition-colors border border-slate-700/50">
-                    <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} className="w-4 h-4 rounded border-slate-600 text-blue-600 bg-slate-700" />
-                    <span className="text-sm font-medium">Show Grid Lines</span>
+                  <label className="flex items-center gap-3 p-3 rounded-xl bg-slate-800/40 hover:bg-slate-800/60 cursor-pointer transition-all border border-slate-700/50 group">
+                    <div className="relative flex items-center">
+                      <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} className="peer sr-only" />
+                      <div className="w-9 h-5 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                    </div>
+                    <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors">Show Grid Lines</span>
                   </label>
                 </div>
 
-                <div className="bg-slate-800 rounded-xl p-5 border border-slate-700 shadow-lg">
-                  <h3 className="text-sm font-semibold text-slate-300 mb-4 flex items-center gap-2">
-                    <MousePointer2 className="w-4 h-4" />
+                <div className="bg-slate-800/40 rounded-xl p-5 border border-slate-700/50 shadow-lg backdrop-blur-sm">
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 flex items-center gap-2">
+                    <MousePointer2 className="w-4 h-4 text-emerald-400" />
                     Cell Inspector
                   </h3>
                   {hoveredCell ? (
                     <div className="space-y-4">
                       <div>
-                        <span className="text-xs text-slate-500 uppercase tracking-wider block mb-1">Index</span>
-                        <div className="text-2xl font-mono text-white">{hoveredCell.index}</div>
+                        <span className="text-[10px] text-slate-500 uppercase tracking-wider block mb-1">Index</span>
+                        <div className="text-2xl font-mono text-white tracking-tight">{hoveredCell.index}</div>
                       </div>
                       <div>
-                        <span className="text-xs text-slate-500 uppercase tracking-wider block mb-1">Binary Token</span>
-                        <div className="font-mono text-emerald-400 bg-slate-900/50 p-2 rounded border border-slate-700/50 break-all text-sm">
+                        <span className="text-[10px] text-slate-500 uppercase tracking-wider block mb-1">Binary Token</span>
+                        <div className="font-mono text-emerald-400 bg-slate-950/50 p-2.5 rounded-lg border border-slate-800 break-all text-xs shadow-inner">
                           {hoveredCell.binary}
                         </div>
                       </div>
                     </div>
                   ) : (
-                    <div className="h-32 flex flex-col items-center justify-center text-slate-500 text-center text-sm">
-                      <ZoomIn className="w-8 h-8 mb-2 opacity-50" />
-                      Hover grid to inspect
+                    <div className="h-32 flex flex-col items-center justify-center text-slate-500 text-center text-sm border-2 border-dashed border-slate-700/30 rounded-lg">
+                      <ZoomIn className="w-8 h-8 mb-2 opacity-30" />
+                      <span className="opacity-60">Hover grid to inspect</span>
                     </div>
                   )}
                 </div>
@@ -483,24 +509,25 @@ const App = () => {
             )}
 
             {(activeTab === 'globe' || activeTab === 'cube') && (
-              <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50 text-sm text-slate-300 space-y-4">
-                <p>
+              <div className="bg-slate-800/40 p-5 rounded-xl border border-slate-700/50 text-sm text-slate-300 space-y-4 backdrop-blur-sm">
+                <p className="leading-relaxed">
                   <strong className="text-white">6 Faces:</strong> S2 projects the earth onto a cube. Each face has its own Hilbert curve.
                 </p>
-                <div className="grid grid-cols-3 gap-2 text-xs text-center font-mono">
-                  <div className="p-1 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">Face 0</div>
-                  <div className="p-1 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">Face 1</div>
-                  <div className="p-1 rounded bg-pink-500/20 text-pink-300 border border-pink-500/30">Face 2</div>
-                  <div className="p-1 rounded bg-red-500/20 text-red-300 border border-red-500/30">Face 3</div>
-                  <div className="p-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">Face 4</div>
-                  <div className="p-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Face 5</div>
+                <div className="grid grid-cols-3 gap-2 text-[10px] text-center font-mono font-medium">
+                  <div className="p-1.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20">Face 0</div>
+                  <div className="p-1.5 rounded bg-violet-500/10 text-violet-400 border border-violet-500/20">Face 1</div>
+                  <div className="p-1.5 rounded bg-pink-500/10 text-pink-400 border border-pink-500/20">Face 2</div>
+                  <div className="p-1.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">Face 3</div>
+                  <div className="p-1.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">Face 4</div>
+                  <div className="p-1.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Face 5</div>
                 </div>
                 {activeTab === 'cube' ? (
-                   <p className="pt-2 border-t border-slate-700/50">
-                     <span className="text-blue-400 font-bold">Projection View:</span> This shows the Sphere (Earth) inside the Cube. Notice how the Hilbert curves are straight lines on the Cube faces. The final step of S2 projects these flat points onto the sphere surface.
+                   <p className="pt-3 border-t border-slate-700/50 leading-relaxed text-xs text-slate-400">
+                     <span className="text-blue-400 font-bold block mb-1">Projection View</span>
+                     This shows the Sphere (Earth) inside the Cube. Notice how the Hilbert curves are straight lines on the Cube faces. The final step of S2 projects these flat points onto the sphere surface.
                    </p>
                 ) : (
-                  <p className="pt-2 border-t border-slate-700/50">
+                  <p className="pt-3 border-t border-slate-700/50 leading-relaxed text-xs text-slate-400">
                     As you increase the level, notice how the curve preserves locality—it fills the space completely without crossing itself.
                   </p>
                 )}
@@ -510,7 +537,7 @@ const App = () => {
         )}
 
         {/* Right Side Content Area */}
-        <div className="flex-1 bg-slate-950 flex flex-col relative overflow-hidden">
+        <div className="flex-1 flex flex-col relative overflow-hidden bg-transparent">
           
           {/* 3D GLOBE / CUBE VIEW */}
           {activeTab === 'globe' && (
@@ -523,8 +550,8 @@ const App = () => {
 
           {/* 2D VISUALIZER VIEW */}
           {activeTab === 'visualizer' && (
-            <div className="flex-1 flex items-center justify-center p-8">
-              <div className="relative aspect-square h-full max-h-[800px] w-full max-w-[800px] bg-slate-900 border-2 border-slate-700 shadow-2xl rounded-sm overflow-hidden select-none">
+            <div className="flex-1 flex items-center justify-center p-4 md:p-8 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-slate-800/20 via-slate-900/0 to-transparent overflow-hidden">
+              <div className="relative aspect-square w-full max-w-[min(80vh,800px)] max-h-[min(80vh,800px)] bg-slate-900/80 backdrop-blur-sm border border-slate-700/50 shadow-2xl shadow-black/50 rounded-xl overflow-hidden select-none ring-1 ring-white/5">
                 <svg 
                   viewBox={`0 0 ${n} ${n}`} 
                   className="w-full h-full block absolute inset-0 z-10 cursor-crosshair"
@@ -533,7 +560,7 @@ const App = () => {
                   preserveAspectRatio="none"
                 >
                   {showGrid && (
-                    <g stroke="#334155" strokeWidth={0.02}>
+                    <g stroke="#334155" strokeWidth={0.02} strokeOpacity={0.5}>
                       {Array.from({ length: n + 1 }).map((_, i) => (
                         <React.Fragment key={i}>
                           <line x1={i} y1={0} x2={i} y2={n} />
@@ -550,15 +577,22 @@ const App = () => {
                           <stop offset="50%" stopColor="#8b5cf6" />
                           <stop offset="100%" stopColor="#ec4899" />
                         </linearGradient>
+                        <filter id="glow">
+                          <feGaussianBlur stdDeviation="0.5" result="coloredBlur"/>
+                          <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                          </feMerge>
+                        </filter>
                       </defs>
-                      <path d={curvePath} fill="none" stroke="url(#hilbertGradient)" strokeWidth={0.15} strokeLinecap="round" strokeLinejoin="round" className="drop-shadow-lg opacity-80" />
+                      <path d={curvePath} fill="none" stroke="url(#hilbertGradient)" strokeWidth={0.15} strokeLinecap="round" strokeLinejoin="round" className="drop-shadow-lg opacity-90" filter="url(#glow)" />
                     </>
                   )}
                   {hoveredCell && (
-                    <rect x={hoveredCell.x} y={hoveredCell.y} width="1" height="1" fill="white" fillOpacity="0.2" stroke="white" strokeWidth={0.05} />
+                    <rect x={hoveredCell.x} y={hoveredCell.y} width="1" height="1" fill="white" fillOpacity="0.1" stroke="white" strokeWidth={0.05} />
                   )}
                 </svg>
-                <div className="absolute top-4 right-4 bg-slate-900/80 backdrop-blur border border-slate-700 px-3 py-1 rounded text-xs text-slate-400 pointer-events-none">
+                <div className="absolute top-4 right-4 bg-slate-900/90 backdrop-blur border border-slate-700/50 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 pointer-events-none shadow-lg">
                   Face 0 Projection (2D)
                 </div>
               </div>
@@ -567,49 +601,69 @@ const App = () => {
 
           {/* CONCEPTS VIEW */}
           {activeTab === 'concepts' && (
-            <div className="flex-1 overflow-y-auto p-8 md:p-12">
-               <div className="max-w-3xl mx-auto space-y-12 text-slate-300">
-                 <section>
-                   <h2 className="text-3xl font-bold text-white mb-6">How S2 Works</h2>
-                   <p className="text-lg leading-relaxed mb-4">
-                     The S2 Geometry Library is a spherical geometry library that is very useful for spatial indexing. It works by decomposing the sphere (Earth) into a hierarchy of cells.
+            <div className="flex-1 overflow-y-auto p-8 md:p-12 bg-transparent">
+               <div className="max-w-4xl mx-auto space-y-12 text-slate-300">
+                 <section className="text-center mb-16">
+                   <h2 className="text-4xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-violet-400 to-emerald-400 mb-6 pb-2">
+                     How S2 Geometry Works
+                   </h2>
+                   <p className="text-lg md:text-xl leading-relaxed text-slate-400 max-w-2xl mx-auto">
+                     A hierarchical spatial indexing system that decomposes the sphere into a multi-level grid of cells using the Hilbert curve.
                    </p>
-                   <div className="grid md:grid-cols-3 gap-6 mt-8">
-                     <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
-                       <div className="w-10 h-10 bg-blue-900/50 text-blue-400 rounded-lg flex items-center justify-center mb-4 font-bold text-xl">1</div>
-                       <h3 className="text-white font-semibold mb-2">Sphere to Cube</h3>
-                       <p className="text-sm text-slate-400">
-                         The Earth is projected onto a cube with 6 faces. This minimizes distortion compared to a single flat map. Each face has its own coordinate system.
-                       </p>
-                     </div>
-                     <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
-                       <div className="w-10 h-10 bg-purple-900/50 text-purple-400 rounded-lg flex items-center justify-center mb-4 font-bold text-xl">2</div>
-                       <h3 className="text-white font-semibold mb-2">Quadtree Hierarchy</h3>
-                       <p className="text-sm text-slate-400">
-                         Each face is recursively divided into 4 smaller cells. This creates a hierarchy where you can refer to a large region or a tiny point just by changing the "level".
-                       </p>
-                     </div>
-                     <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
-                       <div className="w-10 h-10 bg-pink-900/50 text-pink-400 rounded-lg flex items-center justify-center mb-4 font-bold text-xl">3</div>
-                       <h3 className="text-white font-semibold mb-2">Hilbert Curve</h3>
-                       <p className="text-sm text-slate-400">
-                         Cells are numbered using a space-filling Hilbert curve. This keeps 1D indices close if the 2D/3D points are close.
-                       </p>
-                     </div>
-                   </div>
                  </section>
 
-                 <section className="bg-slate-800/50 p-8 rounded-2xl border border-slate-700/50">
-                   <h3 className="text-2xl font-bold text-white mb-4">Why the Hilbert Curve?</h3>
-                   <ul className="space-y-4">
-                     <li className="flex gap-4">
-                       <Hash className="w-6 h-6 text-emerald-400 shrink-0" />
-                       <div>
-                         <strong className="text-white block">Locality Preserving</strong>
-                         Two points that are close in the 1D index are always neighbors in space. This makes database lookups incredibly fast.
+                 <div className="grid md:grid-cols-3 gap-8">
+                   <div className="group bg-slate-800/40 hover:bg-slate-800/60 p-8 rounded-2xl border border-slate-700/50 hover:border-blue-500/30 transition-all duration-300 hover:-translate-y-1 shadow-lg hover:shadow-blue-900/10">
+                     <div className="w-14 h-14 bg-gradient-to-br from-blue-500/20 to-blue-600/20 text-blue-400 rounded-2xl flex items-center justify-center mb-6 font-bold text-2xl border border-blue-500/20 group-hover:scale-110 transition-transform">1</div>
+                     <h3 className="text-xl font-bold text-white mb-3 group-hover:text-blue-300 transition-colors">Sphere to Cube</h3>
+                     <p className="text-sm text-slate-400 leading-relaxed">
+                       The Earth is projected onto a cube with 6 faces. This minimizes distortion compared to a single flat map. Each face has its own coordinate system.
+                     </p>
+                   </div>
+                   <div className="group bg-slate-800/40 hover:bg-slate-800/60 p-8 rounded-2xl border border-slate-700/50 hover:border-violet-500/30 transition-all duration-300 hover:-translate-y-1 shadow-lg hover:shadow-violet-900/10">
+                     <div className="w-14 h-14 bg-gradient-to-br from-violet-500/20 to-violet-600/20 text-violet-400 rounded-2xl flex items-center justify-center mb-6 font-bold text-2xl border border-violet-500/20 group-hover:scale-110 transition-transform">2</div>
+                     <h3 className="text-xl font-bold text-white mb-3 group-hover:text-violet-300 transition-colors">Quadtree Hierarchy</h3>
+                     <p className="text-sm text-slate-400 leading-relaxed">
+                       Each face is recursively divided into 4 smaller cells. This creates a hierarchy where you can refer to a large region or a tiny point just by changing the "level".
+                     </p>
+                   </div>
+                   <div className="group bg-slate-800/40 hover:bg-slate-800/60 p-8 rounded-2xl border border-slate-700/50 hover:border-pink-500/30 transition-all duration-300 hover:-translate-y-1 shadow-lg hover:shadow-pink-900/10">
+                     <div className="w-14 h-14 bg-gradient-to-br from-pink-500/20 to-pink-600/20 text-pink-400 rounded-2xl flex items-center justify-center mb-6 font-bold text-2xl border border-pink-500/20 group-hover:scale-110 transition-transform">3</div>
+                     <h3 className="text-xl font-bold text-white mb-3 group-hover:text-pink-300 transition-colors">Hilbert Curve</h3>
+                     <p className="text-sm text-slate-400 leading-relaxed">
+                       Cells are numbered using a space-filling Hilbert curve. This keeps 1D indices close if the 2D/3D points are close.
+                     </p>
+                   </div>
+                 </div>
+
+                 <section className="bg-gradient-to-br from-slate-800/50 to-slate-900/50 p-8 rounded-3xl border border-slate-700/50 backdrop-blur-sm">
+                   <h3 className="text-2xl font-bold text-white mb-6 flex items-center gap-3">
+                     <Hash className="w-6 h-6 text-emerald-400" />
+                     Why the Hilbert Curve?
+                   </h3>
+                   <div className="flex flex-col md:flex-row gap-8 items-start">
+                     <div className="flex-1 text-slate-300 leading-relaxed">
+                       <p className="mb-4">
+                         The Hilbert curve is a continuous fractal space-filling curve. Its most important property for S2 is <strong>locality preservation</strong>.
+                       </p>
+                       <p>
+                         This means that two points that are close to each other on the map (2D) will likely have index numbers that are close to each other (1D). This property is crucial for efficient database queries and spatial indexing.
+                       </p>
+                     </div>
+                     <div className="w-full md:w-64 bg-slate-950/50 rounded-xl p-4 border border-slate-800/50 text-xs font-mono text-slate-400">
+                       <div className="flex justify-between mb-2 border-b border-slate-800 pb-2">
+                         <span>Point A</span>
+                         <span className="text-emerald-400">01101...</span>
                        </div>
-                     </li>
-                   </ul>
+                       <div className="flex justify-between mb-2 border-b border-slate-800 pb-2">
+                         <span>Point B</span>
+                         <span className="text-emerald-400">01100...</span>
+                       </div>
+                       <div className="text-center text-slate-500 italic mt-2">
+                         Similar prefixes = Close proximity
+                       </div>
+                     </div>
+                   </div>
                  </section>
                </div>
             </div>
